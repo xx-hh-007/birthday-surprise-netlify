@@ -1,0 +1,25 @@
+if (!response.ok) {
+      return {
+        statusCode: response.status,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          error: data?.error?.message || "大模型接口调用失败",
+        }),
+      };
+    }
+
+    const copyText = data?.choices?.[0]?.message?.content?.trim() || "";
+
+    return {
+      statusCode: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ text: copyText }),
+    };
+  } catch (err) {
+    return {
+      statusCode: 500,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ error: err.message || "服务器内部错误" }),
+    };
+  }
+};
