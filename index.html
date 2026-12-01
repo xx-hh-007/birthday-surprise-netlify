@@ -24,80 +24,7 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        <!-- AI 专属文案生成器组件 -->
-<section id="ai-copy-generator" style="max-width: 640px; margin: 32px auto; padding: 20px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); color: #fff; font-family: sans-serif;">
-  <h3 style="margin: 0 0 10px; font-size: 18px;">✨ 专属文案灵感</h3>
-  <p style="margin: 0 0 14px; font-size: 13px; opacity: 0.85;">输入几个关键词（如：晚风、星夜、成长、开心），为你生成一段专属文案</p>
-
-  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-    <input
-      id="ai-keywords-input"
-      type="text"
-      placeholder="例如：星夜、勇气、顺顺利利"
-      style="flex: 1; min-width: 180px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.25); color: #fff; outline: none;"
-    />
-    <button
-      id="ai-generate-btn"
-      type="button"
-      style="padding: 10px 18px; border-radius: 10px; border: none; background: #e8a598; color: #1c1324; font-weight: 600; cursor: pointer;"
-    >
-      生成文案
-    </button>
-  </div>
-
-  <div
-    id="ai-copy-output"
-    style="margin-top: 14px; padding: 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); min-height: 48px; line-height: 1.7; font-size: 14px; white-space: pre-wrap;"
-  >
-    生成的专属文案会显示在这里……
-  </div>
-</section>
-
-<script>
-  (function () {
-    const inputEl = document.getElementById("ai-keywords-input");
-    const btnEl = document.getElementById("ai-generate-btn");
-    const outputEl = document.getElementById("ai-copy-output");
-
-    async function handleGenerate() {
-      const keywords = inputEl.value.trim();
-      if (!keywords) {
-        outputEl.textContent = "先输入几个关键词吧～";
-        inputEl.focus();
-        return;
-      }
-
-      btnEl.disabled = true;
-      btnEl.textContent = "生成中...";
-      outputEl.textContent = "正在为你构思专属文案，请稍候……";
-
-      try {
-        const res = await fetch("/.netlify/functions/generate-copy", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ keywords }),
-        });
-
-        const data = await res.json();
-        if (!res.ok || !data.text) {
-          throw new Error(data.error || "生成失败，请稍后再试");
-        }
-
-        outputEl.textContent = data.text;
-      } catch (err) {
-        outputEl.textContent = `出错了：${err.message}`;
-      } finally {
-        btnEl.disabled = false;
-        btnEl.textContent = "生成文案";
-      }
-    }
-
-    btnEl.addEventListener("click", handleGenerate);
-    inputEl.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") handleGenerate();
-    });
-  })();
-</script>
+        
         html, body {
             margin: 0;
             padding: 0;
@@ -2698,5 +2625,79 @@
             loopSkyCanvas();
         })();
     </script>
+    <!-- AI 专属文案生成器组件 -->
+<section id="ai-copy-generator" style="max-width: 640px; margin: 32px auto; padding: 20px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); color: #fff; font-family: sans-serif;">
+  <h3 style="margin: 0 0 10px; font-size: 18px;">✨ 专属文案灵感</h3>
+  <p style="margin: 0 0 14px; font-size: 13px; opacity: 0.85;">输入几个关键词（如：晚风、星夜、成长、开心），为你生成一段专属文案</p>
+
+  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+    <input
+      id="ai-keywords-input"
+      type="text"
+      placeholder="例如：星夜、勇气、顺顺利利"
+      style="flex: 1; min-width: 180px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.25); color: #fff; outline: none;"
+    />
+    <button
+      id="ai-generate-btn"
+      type="button"
+      style="padding: 10px 18px; border-radius: 10px; border: none; background: #e8a598; color: #1c1324; font-weight: 600; cursor: pointer;"
+    >
+      生成文案
+    </button>
+  </div>
+
+  <div
+    id="ai-copy-output"
+    style="margin-top: 14px; padding: 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); min-height: 48px; line-height: 1.7; font-size: 14px; white-space: pre-wrap;"
+  >
+    生成的专属文案会显示在这里……
+  </div>
+</section>
+
+<script>
+  (function () {
+    const inputEl = document.getElementById("ai-keywords-input");
+    const btnEl = document.getElementById("ai-generate-btn");
+    const outputEl = document.getElementById("ai-copy-output");
+
+    async function handleGenerate() {
+      const keywords = inputEl.value.trim();
+      if (!keywords) {
+        outputEl.textContent = "先输入几个关键词吧～";
+        inputEl.focus();
+        return;
+      }
+
+      btnEl.disabled = true;
+      btnEl.textContent = "生成中...";
+      outputEl.textContent = "正在为你构思专属文案，请稍候……";
+
+      try {
+        const res = await fetch("/.netlify/functions/generate-copy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keywords }),
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.text) {
+          throw new Error(data.error || "生成失败，请稍后再试");
+        }
+
+        outputEl.textContent = data.text;
+      } catch (err) {
+        outputEl.textContent = `出错了：${err.message}`;
+      } finally {
+        btnEl.disabled = false;
+        btnEl.textContent = "生成文案";
+      }
+    }
+
+    btnEl.addEventListener("click", handleGenerate);
+    inputEl.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") handleGenerate();
+    });
+  })();
+</script>
 </body>
 </html>
