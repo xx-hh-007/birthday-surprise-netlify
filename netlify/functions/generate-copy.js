@@ -1,16 +1,14 @@
 exports.handler = async function (event) {
-  // 只允许 POST 请求
   if (event.httpMethod !== "POST") {
     return {
       statusCode: 405,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ error: "仅支持 POST 请求" }),
+      body: JSON.stringify({ error: "Method Not Allowed" }),
     };
   }
 
   try {
     const { keywords } = JSON.parse(event.body || "{}");
-
     if (!keywords || !String(keywords).trim()) {
       return {
         statusCode: 400,
@@ -19,12 +17,7 @@ exports.handler = async function (event) {
       };
     }
 
-    const apiKey = process.env.LLM_API_KEY;
-    // 默认使用 DeepSeek 接口地址，也可在 Netlify 环境变量中改成其他兼容地址
-    const rawBaseUrl = (process.env.LLM_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1").replace(/[\[\]()]/g, "").trim();
-    const baseUrl = rawBaseUrl.replace(/\/+$/, "");
-    const model = process.env.LLM_MODEL || "deepseek-chat";
-
+    const apiKey = (process.env.LLM_API_KEY || "").trim();
     if (!apiKey) {
       return {
         statusCode: 500,
@@ -32,6 +25,15 @@ exports.handler = async function (event) {
         body: JSON.stringify({ error: "服务端未配置 LLM_API_KEY 环境变量" }),
       };
     }
+
+    const rawBaseUrl = (
+      process.env.LLM_BASE_URL ||
+      "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    )
+      .replace(/[\[\]()]/g, "")
+      .trim();
+    const baseUrl = rawBaseUrl.replace(/\/+$/, "");
+    const model = (process.env.LLM_MODEL || "deepseek-v3").trim();
 
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
@@ -41,39 +43,37 @@ exports.handler = async function (event) {
       },
       body: JSON.stringify({
         model,
-        temperature: 0.85,
         messages: [
           {
             role: "system",
             content:
-              "你是一位温柔、细腻、有画面感的文案创作者。请根据用户提供的关键词，写一段真诚、自然、有温度的专属文案，控制在 80～160 字之间，不要使用生硬的营销话术。",
+              "你是一个温柔、真诚、有画面感的中文文案助手，请根据用户输入的关键词写一段生日祝福或氛围文案，语言自然动人，不要太长。",
           },
           {
             role: "user",
-            content: `关键词：${String(keywords).trim()}\n请为我生成一段专属文案。`,
+            content: `关键词：${String(keywords).trim()}`,
           },
         ],
+        temperature: 0.8,
       }),
     });
 
     const data = await response.json();
-
     if (!response.ok) {
       return {
         statusCode: response.status,
         headers: { "Content-Type": "application/json; charset=utf-8" },
         body: JSON.stringify({
-          error: data?.error?.message || "大模型接口调用失败",
+          error: data.error?.message || data.message || "模型接口请求失败",
         }),
       };
     }
 
-    const copyText = data?.choices?.[0]?.message?.content?.trim() || "";
-
+    const text = data.choices?.[0]?.message?.content?.trim() || "未生成文案";
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ text: copyText }),
+      body: JSON.stringify({ text }),
     };
   } catch (err) {
     return {
