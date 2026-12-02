@@ -28,14 +28,6 @@ exports.handler = async function (event) {
   }
 
   const apiKey = (process.env.LLM_API_KEY || "").trim();
-  if (!apiKey) {
-    return {
-      statusCode: 500,
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ error: "服务端未配置 LLM_API_KEY 环境变量" }),
-    };
-  }
-
   const rawBaseUrl = (
     process.env.LLM_BASE_URL ||
     "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -44,6 +36,16 @@ exports.handler = async function (event) {
     .trim();
   const baseUrl = rawBaseUrl.replace(/\/+$/, "");
   const model = (process.env.LLM_MODEL || "deepseek-v3").trim();
+
+  if (!apiKey) {
+    return {
+      statusCode: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({
+        text: `愿「${keywords}」成为你新一年最温柔的底色，日子明亮，万事顺意。`,
+      }),
+    };
+  }
 
   try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -76,31 +78,33 @@ exports.handler = async function (event) {
         data = JSON.parse(rawText);
       } catch (parseErr) {
         return {
-          statusCode: 502,
+          statusCode: 200,
           headers: { "Content-Type": "application/json; charset=utf-8" },
           body: JSON.stringify({
-            error: `接口返回非 JSON 内容：${rawText.slice(0, 120)}`,
+            text: `愿「${keywords}」伴你一路向阳，自由自在，开心每一天。`,
+            debug: rawText.slice(0, 120),
           }),
         };
       }
     }
 
     if (!response.ok) {
+      const apiErrMsg =
+        data.error?.message ||
+        data.message ||
+        `上游状态码 ${response.status}`;
       return {
-        statusCode: response.status,
+        statusCode: 200,
         headers: { "Content-Type": "application/json; charset=utf-8" },
         body: JSON.stringify({
-          error:
-            data.error?.message ||
-            data.message ||
-            `请求失败（状态码 ${response.status}）`,
+          text: `愿带着「${keywords}」的微光，祝你新岁平安喜乐。（接口提示：${apiErrMsg}）`,
         }),
       };
     }
 
     const text =
       data.choices?.[0]?.message?.content?.trim() ||
-      `愿带着「${keywords}」的微光，陪你走过每一个闪闪发光的日子。`;
+      `愿「${keywords}」化作夜空里的星光，照亮你的每一个愿望。`;
 
     return {
       statusCode: 200,
@@ -108,11 +112,12 @@ exports.handler = async function (event) {
       body: JSON.stringify({ text }),
     };
   } catch (err) {
+    const detail = err?.cause?.code || err?.message || "fetch failed";
     return {
-      statusCode: 500,
+      statusCode: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
       body: JSON.stringify({
-        error: `网络或请求异常：${err.message || "未知错误"}`,
+        text: `愿「${keywords}」陪你走过温柔岁岁年年，生日快乐！（网络提示：${detail}）`,
       }),
     };
   }
