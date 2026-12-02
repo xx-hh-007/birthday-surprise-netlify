@@ -21,7 +21,8 @@ exports.handler = async function (event) {
 
     const apiKey = process.env.LLM_API_KEY;
     // 默认使用 DeepSeek 接口地址，也可在 Netlify 环境变量中改成其他兼容地址
-    const baseUrl = (process.env.LLM_BASE_URL || "https://api.deepseek.com/v1").replace(/\/+$/, "");
+    const rawBaseUrl = (process.env.LLM_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1").replace(/[\[\]()]/g, "").trim();
+    const baseUrl = rawBaseUrl.replace(/\/+$/, "");
     const model = process.env.LLM_MODEL || "deepseek-chat";
 
     if (!apiKey) {
