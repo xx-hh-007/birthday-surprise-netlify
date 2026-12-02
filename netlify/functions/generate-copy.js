@@ -35,20 +35,33 @@ exports.handler = async function (event) {
     .replace(/[\[\]()]/g, "")
     .trim();
   const baseUrl = rawBaseUrl.replace(/\/+$/, "");
-  const model = (process.env.LLM_MODEL || "deepseek-v3").trim();
+  const normalizedBase = baseUrl.endsWith("/chat/completions")
+    ? baseUrl
+    : `${baseUrl}/chat/completions`;
+  const model = (process.env.LLM_MODEL || "qwen-plus").trim();
+
+  const fallbackList = [
+    `愿「${keywords}」伴你走过新岁的每一程，温柔坚定，自在闪光。`,
+    `把「${keywords}」藏进晚风与星夜里，祝你所愿皆成，岁岁欢喜。`,
+    `愿带着「${keywords}」的底气与好心情，迎接每一个属于你的晴天。`,
+  ];
+  const pickFallback = (suffix = "") => {
+    const idx =
+      keywords.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0) %
+      fallbackList.length;
+    return `${fallbackList[idx]}${suffix}`;
+  };
 
   if (!apiKey) {
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({
-        text: `愿「${keywords}」成为你新一年最温柔的底色，日子明亮，万事顺意。`,
-      }),
+      body: JSON.stringify({ text: pickFallback() }),
     };
   }
 
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
+    const response = await fetch(normalizedBase, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -81,8 +94,7 @@ exports.handler = async function (event) {
           statusCode: 200,
           headers: { "Content-Type": "application/json; charset=utf-8" },
           body: JSON.stringify({
-            text: `愿「${keywords}」伴你一路向阳，自由自在，开心每一天。`,
-            debug: rawText.slice(0, 120),
+            text: pickFallback(`（返回非 JSON：${rawText.slice(0, 80)}）`),
           }),
         };
       }
@@ -92,20 +104,17 @@ exports.handler = async function (event) {
       const apiErrMsg =
         data.error?.message ||
         data.message ||
-        `上游状态码 ${response.status}`;
+        `上游状态码 ${response.status}（地址: ${normalizedBase}，模型: ${model}）`;
       return {
         statusCode: 200,
         headers: { "Content-Type": "application/json; charset=utf-8" },
         body: JSON.stringify({
-          text: `愿带着「${keywords}」的微光，祝你新岁平安喜乐。（接口提示：${apiErrMsg}）`,
+          text: pickFallback(`（接口提示：${apiErrMsg}）`),
         }),
       };
     }
 
-    const text =
-      data.choices?.[0]?.message?.content?.trim() ||
-      `愿「${keywords}」化作夜空里的星光，照亮你的每一个愿望。`;
-
+    const text = data.choices?.[0]?.message?.content?.trim() || pickFallback();
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -117,7 +126,7 @@ exports.handler = async function (event) {
       statusCode: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
       body: JSON.stringify({
-        text: `愿「${keywords}」陪你走过温柔岁岁年年，生日快乐！（网络提示：${detail}）`,
+        text: pickFallback(`（网络提示：${detail}）`),
       }),
     };
   }
