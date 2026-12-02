@@ -7,34 +7,45 @@ exports.handler = async function (event) {
     };
   }
 
+  let keywords = "";
   try {
-    const { keywords } = JSON.parse(event.body || "{}");
-    if (!keywords || !String(keywords).trim()) {
-      return {
-        statusCode: 400,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify({ error: "请输入几个关键词" }),
-      };
-    }
+    const parsedBody = event.body ? JSON.parse(event.body) : {};
+    keywords = String(parsedBody.keywords || "").trim();
+  } catch (e) {
+    return {
+      statusCode: 400,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ error: "请求参数格式不正确" }),
+    };
+  }
 
-    const apiKey = (process.env.LLM_API_KEY || "").trim();
-    if (!apiKey) {
-      return {
-        statusCode: 500,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify({ error: "服务端未配置 LLM_API_KEY 环境变量" }),
-      };
-    }
+  if (!keywords) {
+    return {
+      statusCode: 400,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ error: "请输入几个关键词" }),
+    };
+  }
 
-    const rawBaseUrl = (
-      process.env.LLM_BASE_URL ||
-      "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    )
-      .replace(/[\[\]()]/g, "")
-      .trim();
-    const baseUrl = rawBaseUrl.replace(/\/+$/, "");
-    const model = (process.env.LLM_MODEL || "deepseek-v3").trim();
+  const apiKey = (process.env.LLM_API_KEY || "").trim();
+  if (!apiKey) {
+    return {
+      statusCode: 500,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ error: "服务端未配置 LLM_API_KEY 环境变量" }),
+    };
+  }
 
+  const rawBaseUrl = (
+    process.env.LLM_BASE_URL ||
+    "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  )
+    .replace(/[\[\]()]/g, "")
+    .trim();
+  const baseUrl = rawBaseUrl.replace(/\/+$/, "");
+  const model = (process.env.LLM_MODEL || "deepseek-v3").trim();
+
+  try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
@@ -51,25 +62,46 @@ exports.handler = async function (event) {
           },
           {
             role: "user",
-            content: `关键词：${String(keywords).trim()}`,
+            content: `关键词：${keywords}`,
           },
         ],
         temperature: 0.8,
       }),
     });
 
-    const data = await response.json();
+    const rawText = await response.text();
+    let data = {};
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText);
+      } catch (parseErr) {
+        return {
+          statusCode: 502,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            error: `接口返回非 JSON 内容：${rawText.slice(0, 120)}`,
+          }),
+        };
+      }
+    }
+
     if (!response.ok) {
       return {
         statusCode: response.status,
         headers: { "Content-Type": "application/json; charset=utf-8" },
         body: JSON.stringify({
-          error: data.error?.message || data.message || "模型接口请求失败",
+          error:
+            data.error?.message ||
+            data.message ||
+            `请求失败（状态码 ${response.status}）`,
         }),
       };
     }
 
-    const text = data.choices?.[0]?.message?.content?.trim() || "未生成文案";
+    const text =
+      data.choices?.[0]?.message?.content?.trim() ||
+      `愿带着「${keywords}」的微光，陪你走过每一个闪闪发光的日子。`;
+
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -79,7 +111,9 @@ exports.handler = async function (event) {
     return {
       statusCode: 500,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ error: err.message || "服务器内部错误" }),
+      body: JSON.stringify({
+        error: `网络或请求异常：${err.message || "未知错误"}`,
+      }),
     };
   }
 };
