@@ -24,7 +24,6 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        
         html, body {
             margin: 0;
             padding: 0;
@@ -62,7 +61,7 @@
             pointer-events: none;
         }
 
-        /* Minimal Top-Right Glassmorphic Pill Controls (No Customize Button/Modal) */
+        /* Minimal Top-Right Glassmorphic Pill Controls */
         .pill-toolbar {
             position: fixed;
             top: 14px;
@@ -146,7 +145,7 @@
             100% { transform: scale(1); opacity: 0.98; }
         }
 
-        /* Uncropped, Borderless High-Clarity Dark-Keyed Video Canvas Above Cake (Never Overlaps Cake) */
+        /* Uncropped, Borderless High-Clarity Dark-Keyed Video Canvas Above Cake */
         #blow-video-stage {
             position: relative;
             width: min(360px, 88vw);
@@ -659,7 +658,7 @@
     <!-- Toast Notification -->
     <div id="toast-banner" role="status" aria-live="polite"></div>
 
-    <!-- Stage 1 (stage-cover): Minimalist Invitation Cover (No Explanatory Subtitle) -->
+    <!-- Stage 1 (stage-cover): Minimalist Invitation Cover -->
     <section id="stage-cover" class="stage active text-center" aria-label="生日邀请封面">
         <div class="w-full max-w-sm rounded-3xl px-7 py-9 bg-white/[0.04] border border-[#f4d5a6]/30 backdrop-blur-xl shadow-2xl">
             <p class="text-[11px] tracking-[0.28em] uppercase text-[#f4d5a6]/85">
@@ -703,7 +702,7 @@
             </div>
         </div>
 
-        <!-- Uncropped, Borderless High-Clarity Dark-Keyed Video Canvas Above Cake (Never Overlaps Cake) -->
+        <!-- Uncropped, Borderless High-Clarity Dark-Keyed Video Canvas Above Cake -->
         <div id="blow-video-stage" class="is-empty" aria-hidden="true">
             <canvas id="blow-keyed-canvas"></canvas>
         </div>
@@ -1043,7 +1042,7 @@
     </section>
 
     <script>
-        (() => {
+        (async () => {
             'use strict';
 
             const STAGE_IDS = [
@@ -1055,11 +1054,31 @@
                 'stage-letter'
             ];
 
-            // Load 50 ordered memory photos from ./photo/1.jpg through ./photo/50.jpg with graceful fallback
+            // 默认 50 张星河照片路径（未传 ?c= 参数时使用）
             const TOTAL_STAR_PHOTOS = 50;
             const fallbackPhotos = Array.from({ length: TOTAL_STAR_PHOTOS }, (_, idx) => {
                 return `photo/${idx + 1}.jpg`;
             });
+
+            // 默认满屏祝福便签（未传 ?c= 参数时使用）
+            let blessingsList = [
+                '大学四年自由热烈，所遇皆良善 ✨',
+                '前程似锦，奔赴属于你的星辰大海 🌟',
+                '抢票必中前排，和偶像双向奔赴 🎤',
+                '演唱会场场不落，永远做快乐追星女孩 💫',
+                '绩点一路长虹，生活永远闪闪发光 📚',
+                '愿你在大学里收获合拍挚友与满分快乐 🎓',
+                '祝梓一新的一岁自由坦荡，万事胜意 🦋',
+                '和喜欢的歌手在万人合唱里一次次相见 🎶',
+                '手速拉满秒中内场，周边特典统统拿下 💖',
+                '愿你眼底有星光，脚下有远方，未来可期 🌸',
+                '大学生活多姿多彩，每一天都值得热烈庆祝 🥂',
+                '所有梦想都能开花结果，好运永远偏爱你 🍀',
+                '愿你永远保持纯粹热爱，活成最耀眼的样子 👑',
+                '祝梓一生日快乐，被满满爱意包围 🎂',
+                '前路浩浩荡荡，万事尽可期待 🚀',
+                '愿你永远自由如风，奔向闪亮舞台 ✨'
+            ];
 
             const state = {
                 stageIndex: 0,
@@ -1137,17 +1156,51 @@
             }
 
             function syncRecipientBindings() {
+                document.title = `Birthday Starlight · 致${state.recipientName}`;
                 document.getElementById('name-cover').textContent = state.recipientName;
+                const letterHeaderEl = document.getElementById('letter-header-to');
+                if (letterHeaderEl) {
+                    letterHeaderEl.textContent = `To 亲爱的${state.recipientName}：`;
+                }
             }
 
-            function initFromUrlParams() {
+            // 读取 URL 参数（支持 ?c=客户id 加载 configs/客户id.json，也兼容旧的 ?name= 和 ?letter=）
+            async function initCustomConfig() {
                 try {
                     const params = new URLSearchParams(window.location.search);
+                    const configId = (params.get('c') || '').trim();
+
+                    if (configId && /^[a-zA-Z0-9_-]+$/.test(configId)) {
+                        const res = await fetch(`./configs/${configId}.json`, { cache: 'no-store' });
+                        if (res.ok) {
+                            const cfg = await res.json();
+                            if (cfg.recipient && String(cfg.recipient).trim()) {
+                                state.recipientName = String(cfg.recipient).trim().slice(0, 20);
+                            }
+                            if (cfg.letterText && String(cfg.letterText).trim()) {
+                                state.letterText = String(cfg.letterText).trim();
+                            }
+                            if (Array.isArray(cfg.blessings) && cfg.blessings.length > 0) {
+                                blessingsList = cfg.blessings.map((item) => String(item));
+                            }
+                            if (Array.isArray(cfg.photos) && cfg.photos.length > 0) {
+                                // 如果客户照片少于 50 张，自动循环铺满 50 颗星河照片位，保证爱心造型完整
+                                const customList = cfg.photos.map((p) => String(p));
+                                const targetCount = cfg.photoCount || TOTAL_STAR_PHOTOS;
+                                state.photos = Array.from({ length: targetCount }, (_, i) => {
+                                    return customList[i % customList.length];
+                                });
+                            }
+                        }
+                    }
+
                     const n = params.get('name');
                     const l = params.get('letter');
                     if (n && n.trim()) state.recipientName = n.trim().slice(0, 20);
                     if (l && l.trim()) state.letterText = l.trim().slice(0, 1200);
-                } catch (_) {}
+                } catch (err) {
+                    console.warn('定制配置加载失败，使用默认内容:', err);
+                }
             }
 
             function updateVideoBadge(loaded) {
@@ -1254,7 +1307,7 @@
                 }, 460);
             }
 
-            // 60fps Starlight & Fireworks Canvas (Capped Particles)
+            // 60fps Starlight & Fireworks Canvas
             const skyCanvas = document.getElementById('sky-canvas');
             const skyCtx = skyCanvas.getContext('2d');
             const stars = [];
@@ -1362,7 +1415,7 @@
                 requestAnimationFrame(loopSkyCanvas);
             }
 
-            // Stage Navigation (0: cover, 1: countdown, 2: cake, 3: blessings, 4: photos, 5: letter)
+            // Stage Navigation
             function goToStage(index) {
                 const target = ((index % STAGE_IDS.length) + STAGE_IDS.length) % STAGE_IDS.length;
                 state.stageIndex = target;
@@ -1396,7 +1449,7 @@
                 }
             }
 
-            // Stage 2: Strictly 5-Second Countdown (5, 4, 3, 2, 1 = 5000ms) -> Automatically stage-cake
+            // Stage 2: Strictly 5-Second Countdown
             function startFiveSecondCountdown() {
                 let remaining = 5;
                 const display = document.getElementById('countdown-display');
@@ -1422,7 +1475,7 @@
                 }, 1000);
             }
 
-            // Stage 3: Cake & High-Clarity Borderless Video Synchronized with Blowing Progress & Playback Time
+            // Stage 3: Cake & High-Clarity Borderless Video Synchronized with Blowing Progress
             function stopBlowSyncLoop() {
                 cancelAnimationFrame(blowSyncRafId);
                 blowSyncRafId = null;
@@ -1707,24 +1760,6 @@
             }
 
             // Stage 4: Rapid Love-Overflows Draggable Blessing Windows
-            const blessingsList = [
-                '大学四年自由热烈，所遇皆良善 ✨',
-                '前程似锦，奔赴属于你的星辰大海 🌟',
-                '抢票必中前排，和偶像双向奔赴 🎤',
-                '演唱会场场不落，永远做快乐追星女孩 💫',
-                '绩点一路长虹，生活永远闪闪发光 📚',
-                '愿你在大学里收获合拍挚友与满分快乐 🎓',
-                '祝梓一新的一岁自由坦荡，万事胜意 🦋',
-                '和喜欢的歌手在万人合唱里一次次相见 🎶',
-                '手速拉满秒中内场，周边特典统统拿下 💖',
-                '愿你眼底有星光，脚下有远方，未来可期 🌸',
-                '大学生活多姿多彩，每一天都值得热烈庆祝 🥂',
-                '所有梦想都能开花结果，好运永远偏爱你 🍀',
-                '愿你永远保持纯粹热爱，活成最耀眼的样子 👑',
-                '祝梓一生日快乐，被满满爱意包围 🎂',
-                '前路浩浩荡荡，万事尽可期待 🚀',
-                '愿你永远自由如风，奔向闪亮舞台 ✨'
-            ];
             let wishZCounter = 20;
 
             function createWishWindow(text, isUserWish = false) {
@@ -1806,7 +1841,7 @@
                 }, 120);
             }
 
-            // Stage 5: Spring-Damped Gesture Photo Constellation (requestAnimationFrame)
+            // Stage 5: Spring-Damped Gesture Photo Constellation
             function computeHeartTarget(i, total, w, h) {
                 const t = (Math.PI * 2 * i) / Math.max(1, total);
                 const hx = 16 * Math.pow(Math.sin(t), 3);
@@ -2617,87 +2652,13 @@
                 }
             });
 
-            // Initialize cleanly
-            initFromUrlParams();
+            // 先异步加载 ?c=xxx 配置，再渲染页面
+            await initCustomConfig();
             resizeSkyCanvas();
             syncRecipientBindings();
             updateVideoBadge(false);
             loopSkyCanvas();
         })();
     </script>
-    <!-- AI 专属文案生成器组件 -->
-<section id="ai-copy-generator" style="position: fixed; bottom: 20px; right: 20px; z-index: 99999; pointer-events: auto; width: 360px; max-width: calc(100vw - 40px); padding: 18px; border-radius: 16px; background: rgba(22, 18, 36, 0.92); border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); backdrop-filter: blur(12px); color: #fff; font-family: sans-serif;">
-  <h3 style="margin: 0 0 10px; font-size: 18px;">✨ 专属文案灵感</h3>
-  <p style="margin: 0 0 14px; font-size: 13px; opacity: 0.85;">输入几个关键词（如：晚风、星夜、成长、开心），为你生成一段专属文案</p>
-
-  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-    <input
-      id="ai-keywords-input"
-      type="text"
-      placeholder="例如：星夜、勇气、顺顺利利"
-      style="flex: 1; min-width: 180px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.25); color: #fff; outline: none;"
-    />
-    <button
-      id="ai-generate-btn"
-      type="button"
-      style="padding: 10px 18px; border-radius: 10px; border: none; background: #e8a598; color: #1c1324; font-weight: 600; cursor: pointer;"
-    >
-      生成文案
-    </button>
-  </div>
-
-  <div
-    id="ai-copy-output"
-    style="margin-top: 14px; padding: 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); min-height: 48px; line-height: 1.7; font-size: 14px; white-space: pre-wrap;"
-  >
-    生成的专属文案会显示在这里……
-  </div>
-</section>
-
-<script>
-  (function () {
-    const inputEl = document.getElementById("ai-keywords-input");
-    const btnEl = document.getElementById("ai-generate-btn");
-    const outputEl = document.getElementById("ai-copy-output");
-
-    async function handleGenerate() {
-      const keywords = inputEl.value.trim();
-      if (!keywords) {
-        outputEl.textContent = "先输入几个关键词吧～";
-        inputEl.focus();
-        return;
-      }
-
-      btnEl.disabled = true;
-      btnEl.textContent = "生成中...";
-      outputEl.textContent = "正在为你构思专属文案，请稍候……";
-
-      try {
-        const res = await fetch("/.netlify/functions/generate-copy", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ keywords }),
-        });
-
-        const data = await res.json();
-        if (!res.ok || !data.text) {
-          throw new Error(data.error || "生成失败，请稍后再试");
-        }
-
-        outputEl.textContent = data.text;
-      } catch (err) {
-        outputEl.textContent = `出错了：${err.message}`;
-      } finally {
-        btnEl.disabled = false;
-        btnEl.textContent = "生成文案";
-      }
-    }
-
-    btnEl.addEventListener("click", handleGenerate);
-    inputEl.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") handleGenerate();
-    });
-  })();
-</script>
 </body>
 </html>

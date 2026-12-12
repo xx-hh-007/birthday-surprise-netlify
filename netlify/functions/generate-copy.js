@@ -8,14 +8,19 @@ exports.handler = async function (event) {
   }
 
   let keywords = "";
+  let recipient = "你";
+  let style = "温柔、真诚、有画面感";
+
   try {
-    const parsedBody = event.body ? JSON.parse(event.body) : {};
-    keywords = String(parsedBody.keywords || "").trim();
+    const body = event.body ? JSON.parse(event.body) : {};
+    keywords = String(body.keywords || "").trim();
+    if (body.recipient) recipient = String(body.recipient).trim();
+    if (body.style) style = String(body.style).trim();
   } catch (e) {
     return {
       statusCode: 400,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ error: "请求参数格式不正确" }),
+      body: JSON.stringify({ error: "请求格式错误" }),
     };
   }
 
@@ -23,35 +28,23 @@ exports.handler = async function (event) {
     return {
       statusCode: 400,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ error: "请输入几个关键词" }),
+      body: JSON.stringify({ error: "请先输入几个关键词哦" }),
     };
   }
 
-  const apiKey = (process.env.LLM_API_KEY || "").trim();
-  const rawBaseUrl = (
-    process.env.LLM_BASE_URL ||
-    "https://dashscope.aliyuncs.com/compatible-mode/v1"
-  )
-    .replace(/[\[\]()]/g, "")
-    .trim();
-  const baseUrl = rawBaseUrl.replace(/\/+$/, "");
-  const normalizedBase = baseUrl.endsWith("/chat/completions")
-    ? baseUrl
-    : `${baseUrl}/chat/completions`;
-  const model = (process.env.LLM_MODEL || "qwen-plus").trim();
-
-  const fallbackList = [
-    `愿「${keywords}」伴你走过新岁的每一程，温柔坚定，自在闪光。`,
-    `把「${keywords}」藏进晚风与星夜里，祝你所愿皆成，岁岁欢喜。`,
-    `愿带着「${keywords}」的底气与好心情，迎接每一个属于你的晴天。`,
+  // 多样化本地兜底文案库（防止网络波动或 Key 未配置时冷场）
+  const fallbacks = [
+    `致${recipient}：愿「${keywords}」化作你新岁里最温柔的光，所行皆坦途，所愿皆成真。`,
+    `祝${recipient}生日快乐！把「${keywords}」写进今天的晚风与星光里，愿你永远自由、明亮、被爱包围。`,
+    `新的一岁，愿${recipient}带着「${keywords}」的底气与欢喜，奔赴下一场山海，岁岁常欢愉。`,
   ];
-  const pickFallback = (suffix = "") => {
+  const pickFallback = () => {
     const idx =
-      keywords.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0) %
-      fallbackList.length;
-    return `${fallbackList[idx]}${suffix}`;
+      (keywords.length + recipient.length) % fallbacks.length;
+    return fallbacks[idx];
   };
 
+  const apiKey = (process.env.LLM_API_KEY || "").trim();
   if (!apiKey) {
     return {
       statusCode: 200,
@@ -60,8 +53,18 @@ exports.handler = async function (event) {
     };
   }
 
+  const baseUrl = (
+    process.env.LLM_BASE_URL ||
+    "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  )
+    .replace(/[\[\]()]/g, "")
+    .trim()
+    .replace(/\/+$/, "");
+
+  const model = (process.env.LLM_MODEL || "qwen-plus").trim();
+
   try {
-    const response = await fetch(normalizedBase, {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -72,62 +75,39 @@ exports.handler = async function (event) {
         messages: [
           {
             role: "system",
-            content:
-              "你是一个温柔、真诚、有画面感的中文文案助手，请根据用户输入的关键词写一段生日祝福或氛围文案，语言自然动人，不要太长。",
+            content: `你是一个定制生日贺卡的专属文案师。请为寿星「${recipient}」写一段生日祝福，整体风格要求：${style}。字数控制在 40 到 80 字之间，不要加引号或多余解释，直接输出祝福正文。`,
           },
           {
             role: "user",
-            content: `关键词：${keywords}`,
+            content: `请融入这些关键词：${keywords}`,
           },
         ],
-        temperature: 0.8,
+        temperature: 0.85,
       }),
     });
 
     const rawText = await response.text();
-    let data = {};
-    if (rawText) {
-      try {
-        data = JSON.parse(rawText);
-      } catch (parseErr) {
-        return {
-          statusCode: 200,
-          headers: { "Content-Type": "application/json; charset=utf-8" },
-          body: JSON.stringify({
-            text: pickFallback(`（返回非 JSON：${rawText.slice(0, 80)}）`),
-          }),
-        };
-      }
-    }
-
-    if (!response.ok) {
-      const apiErrMsg =
-        data.error?.message ||
-        data.message ||
-        `上游状态码 ${response.status}（地址: ${normalizedBase}，模型: ${model}）`;
+    if (!response.ok || !rawText) {
       return {
         statusCode: 200,
         headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify({
-          text: pickFallback(`（接口提示：${apiErrMsg}）`),
-        }),
+        body: JSON.stringify({ text: pickFallback() }),
       };
     }
 
+    const data = JSON.parse(rawText);
     const text = data.choices?.[0]?.message?.content?.trim() || pickFallback();
+
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
       body: JSON.stringify({ text }),
     };
   } catch (err) {
-    const detail = err?.cause?.code || err?.message || "fetch failed";
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({
-        text: pickFallback(`（网络提示：${detail}）`),
-      }),
+      body: JSON.stringify({ text: pickFallback() }),
     };
   }
 };
